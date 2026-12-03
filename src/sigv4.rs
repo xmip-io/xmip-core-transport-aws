@@ -21,8 +21,9 @@
 //! time however far the two agree.
 
 use codec::civil::CivilTime;
-use codec::digest::{HmacSha256, hmac_sha256, sha256};
+use codec::digest::{HmacSha256, Sha256, hmac_sha256, sha256};
 use codec::hex;
+use transport::Outgoing;
 use transport::error::{Result, protocol_error};
 use xcore::{Clock, SystemClock};
 
@@ -73,13 +74,22 @@ impl Signer {
     #[must_use]
     pub fn sign(&self, request: Request, at: &str) -> Request {
         let payload = hex::encode(&sha256(&request.body));
+        self.sign_hashed(request, at, &payload)
+    }
+
+    /// Sign `request`'s head as [`Signer::sign`] signs a request, `payload`
+    /// the hex SHA-256 of a body written after it as it is read: a Message
+    /// hashed by one read of it ([`payload_hash`]) and sent by another, so
+    /// nothing of it is held to sign it (open problem 38, 2026-12-02).
+    #[must_use]
+    pub fn sign_hashed(&self, request: Request, at: &str, payload: &str) -> Request {
         let mut request = request.header("x-amz-date", at);
         if self.payload_header {
-            request = request.header(PAYLOAD_HEADER, &payload);
+            request = request.header(PAYLOAD_HEADER, payload);
         }
         let signed = signed_headers(&request.headers);
         let scope = self.scope(at);
-        let signature = self.signature(at, &scope, &canonical(&request, &signed, &payload));
+        let signature = self.signature(at, &scope, &canonical(&request, &signed, payload));
         let authorization = format!(
             "{ALGORITHM} Credential={}/{scope}, SignedHeaders={signed}, Signature={signature}",
             self.access_key
@@ -186,6 +196,19 @@ pub fn canonical(request: &Request, signed: &str, payload_hash: &str) -> String 
         query.join("&"),
         headers.concat()
     )
+}
+
+/// The payload hash Signature Version 4 signs, of `outgoing`, read from its
+/// start a piece at a time and never held: the first of the two reads of a
+/// Message a send that signs its payload makes, the second sending it
+/// ([`Signer::sign_hashed`]; open problem 38, 2026-12-02).
+///
+/// # Errors
+/// Where the Message could not be read, or is not of its length.
+pub fn payload_hash(outgoing: &Outgoing<'_>) -> Result<String> {
+    let mut hashing = Sha256::new();
+    outgoing.write_to(&mut hashing)?;
+    Ok(hex::encode(&hashing.finish()))
 }
 
 /// The moment now, as `x-amz-date` writes it: `20260908T120000Z`.
@@ -358,5 +381,24 @@ mod tests {
             named.header_value(PAYLOAD_HEADER).is_none(),
             "the flag decides, never the service's name"
         );
+    }
+
+    #[test]
+    fn a_head_signed_by_a_hash_read_apart_verifies_once_its_body_arrives() {
+        // Open problem 38, 2026-12-02: the Message is read once to hash it
+        // and once to send it, never held.
+        let bytes = b"UNA:+.? 'UNB+UNOC:3".repeat(1000);
+        let opens = std::cell::Cell::new(0);
+        let streamed = Outgoing::new(bytes.len() as u64, || {
+            opens.set(opens.get() + 1);
+            Ok(Box::new(&bytes[..]))
+        });
+        let payload = payload_hash(&streamed).expect("hashed");
+        assert_eq!(payload, hex::encode(&sha256(&bytes)));
+        let s3 = Signer::new("s3", "eu-north-1", "AKID", "secret").hashing_payload_in_header();
+        let mut sent = s3.sign_hashed(Request::new("PUT", "/b/k"), &now(), &payload);
+        sent.body = bytes.clone();
+        s3.verify(&sent).expect("verifies with its body");
+        assert_eq!(opens.get(), 1, "the hash read it once");
     }
 }
