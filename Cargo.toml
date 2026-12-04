@@ -3,7 +3,7 @@ name = "xmip-core-transport-aws"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-repository = "https://github.com/IlleNilsson/xmip-core-transport-aws"
+repository = "https://github.com/xmip-io/xmip-core-transport-aws"
 description = "What every AWS technology speaks over HTTP: what Signature Version 4 asks of a request, which its mechanism's module signs and checks, the Query API and the JSON 1.1 protocol, both sides of each. Not a transport of its own: aws-s3, aws-sqs, aws-sns and aws-kinesis ride on it. A xmip-core-transport technology."
 publish.workspace = true
 

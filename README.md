@@ -3,18 +3,18 @@
 What every AWS technology speaks over HTTP: what Signature Version 4 asks of a
 request, the Query API
 and the JSON 1.1 protocol, both sides of each. Not a transport of its own:
-[aws-s3](https://github.com/IlleNilsson/xmip-core-transport-aws-s3),
-[aws-sqs](https://github.com/IlleNilsson/xmip-core-transport-aws-sqs),
-[aws-sns](https://github.com/IlleNilsson/xmip-core-transport-aws-sns) and
-[aws-kinesis](https://github.com/IlleNilsson/xmip-core-transport-aws-kinesis)
+[aws-s3](https://github.com/xmip-io/xmip-core-transport-aws-s3),
+[aws-sqs](https://github.com/xmip-io/xmip-core-transport-aws-sqs),
+[aws-sns](https://github.com/xmip-io/xmip-core-transport-aws-sns) and
+[aws-kinesis](https://github.com/xmip-io/xmip-core-transport-aws-kinesis)
 ride on it, and it rides on
-[xmip-core-transport-http](https://github.com/IlleNilsson/xmip-core-transport-http).
+[xmip-core-transport-http](https://github.com/xmip-io/xmip-core-transport-http).
 A technology of
-[xmip-core-transport](https://github.com/IlleNilsson/xmip-core-transport).
+[xmip-core-transport](https://github.com/xmip-io/xmip-core-transport).
 
 | module | what |
 | --- | --- |
-| `signing` | what Signature Version 4 asks of a request — `x-amz-date`, and `x-amz-content-sha256` where a signer is built `hashing_payload_in_header`, as aws-s3 builds its own, never decided by the service's name — and the scope it is signed under; the signature is made and checked by [xmip-core-authenticate-aws-sigv4](https://github.com/IlleNilsson/xmip-core-authenticate-aws-sigv4), a Location presenting and a far end admitting through `http::signed` (ADR-0068, amendment 2026-12-04). Until 2026-12-04 it was `sigv4`, both sides here |
+| `signing` | what Signature Version 4 asks of a request — `x-amz-date`, and `x-amz-content-sha256` where a signer is built `hashing_payload_in_header`, as aws-s3 builds its own, never decided by the service's name — and the scope it is signed under; the signature is made and checked by [xmip-core-authenticate-aws-sigv4](https://github.com/xmip-io/xmip-core-authenticate-aws-sigv4), a Location presenting and a far end admitting through `http::signed` (ADR-0068, amendment 2026-12-04). Until 2026-12-04 it was `sigv4`, both sides here |
 | `query` | the Query API, for aws-sqs and aws-sns |
 | `json` | the JSON 1.1 protocol, for aws-kinesis; a `Service` names each one |
 
@@ -32,4 +32,4 @@ The setting every AWS technology declares, `access_key_id`, is a `const` here, `
 ## Verification
 
 The included workflow is manual-only and calls the versioned shared workflow at
-`IlleNilsson/.github@v1`.
+`xmip-io/.github@v1`.
