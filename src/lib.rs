@@ -5,8 +5,10 @@
 //! technology beneath it.
 //!
 //! ```text
-//! sigv4.rs       Signature Version 4, both sides: a Location signs, a
-//!                technology's session verifies
+//! signing.rs     what Signature Version 4 asks of a request, and the scope
+//!                it is signed under: the signing itself the mechanism's
+//!                module's, a Location presenting and a far end admitting
+//!                through the capability's traits
 //! access_key.rs  the access key ID a Location signs as, and its secret
 //! query.rs       the Query API, for aws-sqs and aws-sns
 //! json.rs        the JSON 1.1 protocol, for aws-kinesis
@@ -17,7 +19,8 @@
 //! aws-sqs, and JSON 1.1 in aws-kinesis. The owner ruled on 2026-09-22 that
 //! what one vendor speaks leaves HTTP for a crate of that vendor's: http
 //! keeps HTTP, and a technology riding on AWS depends on this crate, never
-//! on a sibling (ADR-0044).
+//! on a sibling (ADR-0044). The signer left on 2026-12-04 for its
+//! mechanism's module, xmip-core-authenticate-aws-sigv4 (ADR-0068).
 //!
 //! Built with its `declaration` feature alone, the crate is the setting
 //! every AWS technology declares, `access_key::ACCESS_KEY_ID`: the transport
@@ -31,4 +34,4 @@ pub mod json;
 #[cfg(feature = "default")]
 pub mod query;
 #[cfg(feature = "default")]
-pub mod sigv4;
+pub mod signing;

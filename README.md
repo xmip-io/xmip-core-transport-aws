@@ -1,6 +1,7 @@
 # xmip-core-transport-aws
 
-What every AWS technology speaks over HTTP: Signature Version 4, the Query API
+What every AWS technology speaks over HTTP: what Signature Version 4 asks of a
+request, the Query API
 and the JSON 1.1 protocol, both sides of each. Not a transport of its own:
 [aws-s3](https://github.com/IlleNilsson/xmip-core-transport-aws-s3),
 [aws-sqs](https://github.com/IlleNilsson/xmip-core-transport-aws-sqs),
@@ -13,7 +14,7 @@ A technology of
 
 | module | what |
 | --- | --- |
-| `sigv4` | Signature Version 4: a Location signs, a technology's session verifies; a signer built `hashing_payload_in_header` carries and demands `x-amz-content-sha256`, as aws-s3 builds its own — never decided by the service's name |
+| `signing` | what Signature Version 4 asks of a request — `x-amz-date`, and `x-amz-content-sha256` where a signer is built `hashing_payload_in_header`, as aws-s3 builds its own, never decided by the service's name — and the scope it is signed under; the signature is made and checked by [xmip-core-authenticate-aws-sigv4](https://github.com/IlleNilsson/xmip-core-authenticate-aws-sigv4), a Location presenting and a far end admitting through `http::signed` (ADR-0068, amendment 2026-12-04). Until 2026-12-04 it was `sigv4`, both sides here |
 | `query` | the Query API, for aws-sqs and aws-sns |
 | `json` | the JSON 1.1 protocol, for aws-kinesis; a `Service` names each one |
 

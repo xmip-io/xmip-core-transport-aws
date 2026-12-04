@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository = "https://github.com/IlleNilsson/xmip-core-transport-aws"
-description = "What every AWS technology speaks over HTTP: Signature Version 4, the Query API and the JSON 1.1 protocol, both sides of each. Not a transport of its own: aws-s3, aws-sqs, aws-sns and aws-kinesis ride on it. A xmip-core-transport technology."
+description = "What every AWS technology speaks over HTTP: what Signature Version 4 asks of a request, which its mechanism's module signs and checks, the Query API and the JSON 1.1 protocol, both sides of each. Not a transport of its own: aws-s3, aws-sqs, aws-sns and aws-kinesis ride on it. A xmip-core-transport technology."
 publish.workspace = true
 
 [lib]
@@ -12,17 +12,19 @@ path = "src/lib.rs"
 
 [dependencies]
 # A Technology depends on its parent Capability, never the reverse
-# (repository-model.md): the error vocabulary and the XML reader.
+# (repository-model.md): the error vocabulary and the XML reader, and the
+# presenting and admitting traits a request is signed and admitted through
+# (ADR-0068).
 transport = { workspace = true, optional = true }
 # What AWS speaks rides on HTTP: the request and its answer, the judgement
-# of an answer.
+# of an answer, and a request signed and admitted (`http::signed`).
 http = { workspace = true, optional = true }
 # Percent-encoding (RFC 3986), written once for the estate, and the
 # request and answer the signer and the protocols form (`net::http`).
 net = { workspace = true, optional = true }
-# XML character data escaped, Signature Version 4's SHA-256 and
-# HMAC-SHA256, its check in constant time (codec::digest), the digest
-# written as hex, and the civil calendar x-amz-date is written off.
+# XML character data escaped, the payload's SHA-256 an S3 request carries
+# (codec::digest), written as hex, and the civil calendar x-amz-date is
+# written off.
 codec = { workspace = true, optional = true }
 # The one clock (`xcore::Clock`), which x-amz-date is read from, and the
 # settings declaration `access_key_id` is written in (`xcore::settings`).
@@ -32,6 +34,9 @@ xcore = { workspace = true }
 serde_json = { version = "1", optional = true }
 
 [dev-dependencies]
+# A Location's secret held in memory and presented by the capability's
+# stand-in, never a production build (ADR-0044).
+transport = { workspace = true, features = ["test-support"] }
 
 [features]
 # What AWS speaks, and the declaration: the transport guide's "The
