@@ -21,7 +21,7 @@ use codec::hex;
 use http::signed;
 use net::http::Request;
 use transport::admit::Admit;
-use transport::error::Result;
+use transport::error::{Result, TransportError};
 use transport::{Channel, Form, Frame, Outgoing};
 use xcore::{Clock, SystemClock};
 
@@ -83,9 +83,14 @@ impl Signer {
     /// # Errors
     ///
     /// What the identity's presenter refuses (`http::signed::Signer::sign`).
+    ///
+    /// # Panics
+    ///
+    /// Never: a body held in memory is counted by a `u64` on every target.
     pub fn sign(&self, request: Request) -> Result<Request> {
         let payload = hex::encode(&sha256(&request.body));
-        let length = u64::try_from(request.body.len()).unwrap_or(u64::MAX);
+        let length = u64::try_from(request.body.len())
+            .expect("a body held in memory should be counted by a u64");
         self.sign_hashed(request, &payload, length)
     }
 
@@ -121,6 +126,20 @@ pub fn admitted(
     request: &Request,
 ) -> Result<String> {
     signed::admitted(admit, &scope(region, service), request, Channel::clear())
+}
+
+/// Why a far end refuses `request`, signed for `service` in `region`, where
+/// it is handed `admit` and that refuses it ([`admitted`]); `None` where it
+/// admits it, or where the far end is handed nothing to admit through and
+/// takes every request, as an open bucket, queue, topic or stream does.
+#[must_use]
+pub fn not_admitted(
+    admit: Option<&dyn Admit>,
+    service: &str,
+    region: &str,
+    request: &Request,
+) -> Option<TransportError> {
+    admit.and_then(|admit| admitted(admit, service, region, request).err())
 }
 
 /// The payload hash Signature Version 4 signs, of `outgoing`, read from its
@@ -186,6 +205,11 @@ mod tests {
             None
         );
         assert_eq!(scope("eu-north-1", "s3"), "eu-north-1/s3");
+        let unsigned = Request::new("GET", "/probe");
+        assert!(
+            not_admitted(None, "s3", "eu-north-1", &unsigned).is_none(),
+            "a far end handed nothing to admit through takes every request"
+        );
     }
 
     #[test]

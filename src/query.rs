@@ -53,23 +53,23 @@ pub fn parameter<'a>(parameters: &'a [(String, String)], name: &str) -> Option<&
 /// # Errors
 /// Where the status is not 2xx.
 pub fn judge(service: &str, response: Response) -> Result<Response> {
-    status::judge(
-        service,
-        response,
-        |answer| {
-            answer
-                .text()
-                .ok()
-                .and_then(|xml| codec::xml::text(xml, "Code").ok().flatten())
-                .unwrap_or_default()
-        },
-        |code| {
-            matches!(
-                code,
-                "Throttling" | "RequestThrottled" | "ServiceUnavailable" | "InternalFailure"
-            )
-        },
-    )
+    status::judge(service, response, code, |code| {
+        matches!(
+            code,
+            "Throttling" | "RequestThrottled" | "ServiceUnavailable" | "InternalFailure"
+        )
+    })
+}
+
+/// The code an XML error answer names in `<Code>` — the Query API's
+/// `ErrorResponse` and S3's `Error` alike — or nothing.
+#[must_use]
+pub fn code(answer: &Response) -> String {
+    answer
+        .text()
+        .ok()
+        .and_then(|xml| codec::xml::text(xml, "Code").ok().flatten())
+        .unwrap_or_default()
 }
 
 /// The far end's answer that is not a result: an `ErrorResponse` naming
@@ -93,28 +93,31 @@ pub fn error(status: u16, code: &str, message: &str) -> Response {
 /// by XML 1.0.
 #[must_use]
 pub fn refusal(bytes: &[u8]) -> Option<String> {
-    if bytes.is_empty() {
-        return Some("a message body is at least one character".to_string());
-    }
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return Some("a message body is UTF-8 text, and these bytes are not".to_string());
-    };
-    text.chars().find(|c| !permitted(*c)).map(|c| {
-        format!(
-            "a message body is XML text, and U+{:04X} is not",
-            u32::from(c)
-        )
-    })
+    text(bytes).err().map(|refused| refused.message)
 }
 
 /// The body as the text it is, or why it is not.
 ///
 /// # Errors
-/// As [`refusal`].
+/// Permanent, in the words [`refusal`] says, where `bytes` are no
+/// character, not UTF-8, or hold one XML 1.0 does not permit.
 pub fn text(bytes: &[u8]) -> Result<&str> {
-    match refusal(bytes) {
-        Some(why) => Err(TransportError::permanent(why)),
-        None => Ok(std::str::from_utf8(bytes).unwrap_or_default()),
+    if bytes.is_empty() {
+        return Err(TransportError::permanent(
+            "a message body is at least one character",
+        ));
+    }
+    let Ok(text) = std::str::from_utf8(bytes) else {
+        return Err(TransportError::permanent(
+            "a message body is UTF-8 text, and these bytes are not",
+        ));
+    };
+    match text.chars().find(|c| !permitted(*c)) {
+        Some(c) => Err(TransportError::permanent(format!(
+            "a message body is XML text, and U+{:04X} is not",
+            u32::from(c)
+        ))),
+        None => Ok(text),
     }
 }
 
@@ -167,6 +170,8 @@ mod tests {
                 .retryable
         );
         let throttled = error(400, "Throttling", "Rate exceeded");
+        assert_eq!(code(&throttled), "Throttling");
+        assert_eq!(code(&Response::new(400)), "", "no body, no code");
         assert!(judge("SQS", throttled).expect_err("throttling").retryable);
         let denied = judge("SNS", error(403, "SignatureDoesNotMatch", "")).expect_err("denied");
         assert!(!denied.retryable);
