@@ -23,12 +23,14 @@ use net::http::{Request, Response};
 pub const CONTENT_TYPE: &str = "application/x-www-form-urlencoded; charset=utf-8";
 
 /// One request: `parameters` as `name=value&…` in the body of a `POST` to
-/// `path`, percent-encoded as AWS wants it — `%20`, never `+`.
+/// `path`, percent-encoded as AWS wants it — `%20`, never `+`. The encoded
+/// form moves into the body, never copied.
 #[must_use]
 pub fn request(path: &str, parameters: &[(&str, &str)]) -> Request {
-    Request::new("POST", path)
-        .header("Content-Type", CONTENT_TYPE)
-        .body(encode_pairs(parameters).as_bytes())
+    Request {
+        body: encode_pairs(parameters).into_bytes(),
+        ..Request::new("POST", path).header("Content-Type", CONTENT_TYPE)
+    }
 }
 
 /// The far end's side: the parameters a request's body carries, decoded as
@@ -83,9 +85,10 @@ pub fn error(status: u16, code: &str, message: &str) -> Response {
         escape(code),
         escape(message)
     );
-    Response::new(status)
-        .header("Content-Type", "text/xml")
-        .body(body.as_bytes())
+    Response {
+        body: body.into_bytes(),
+        ..Response::new(status).header("Content-Type", "text/xml")
+    }
 }
 
 /// Why `bytes` cannot travel as a message body, or `None` where they can:

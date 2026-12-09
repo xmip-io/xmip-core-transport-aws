@@ -34,13 +34,16 @@ pub struct Service {
 
 impl Service {
     /// One request: `document` as the body of a `POST` to `/`, the action
-    /// named in `X-Amz-Target`.
+    /// named in `X-Amz-Target`. The document's text moves into the body,
+    /// never copied.
     #[must_use]
     pub fn request(&self, action: &str, document: &Value) -> Request {
-        Request::new("POST", "/")
-            .header("Content-Type", CONTENT_TYPE)
-            .header("X-Amz-Target", &format!("{}.{action}", self.target))
-            .body(document.to_string().as_bytes())
+        Request {
+            body: document.to_string().into_bytes(),
+            ..Request::new("POST", "/")
+                .header("Content-Type", CONTENT_TYPE)
+                .header("X-Amz-Target", &format!("{}.{action}", self.target))
+        }
     }
 
     /// The far end's side: the action a request names, where it names one
@@ -107,19 +110,23 @@ fn exception(kind: &str) -> String {
 /// The far end's answer that is a result.
 #[must_use]
 pub fn answer(document: &Value) -> Response {
-    Response::new(200)
-        .header("Content-Type", CONTENT_TYPE)
-        .body(document.to_string().as_bytes())
+    answered(200, document)
 }
 
 /// The far end's answer that is not a result: the exception `kind`, with
 /// `status`.
 #[must_use]
 pub fn error(status: u16, kind: &str, message: &str) -> Response {
-    let body = json!({ "__type": kind, "message": message });
-    Response::new(status)
-        .header("Content-Type", CONTENT_TYPE)
-        .body(body.to_string().as_bytes())
+    answered(status, &json!({ "__type": kind, "message": message }))
+}
+
+/// `document` as the far end's answer with `status`, its text moved into
+/// the body.
+fn answered(status: u16, document: &Value) -> Response {
+    Response {
+        body: document.to_string().into_bytes(),
+        ..Response::new(status).header("Content-Type", CONTENT_TYPE)
+    }
 }
 
 #[cfg(test)]
