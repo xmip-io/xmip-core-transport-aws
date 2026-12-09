@@ -6,12 +6,16 @@
 //! Signature Version 4 signs every request.
 //!
 //! [`ACCESS_KEY_ID`] is the declaration, built with the `declaration`
-//! feature alone; `signing_as` is code, behind the default feature.
+//! feature alone; `configured` and `signing_as` are code, behind the
+//! default feature. aws-s3, aws-sns, aws-sqs and aws-kinesis each read the
+//! setting themselves until 2026-12-09.
 
 #[cfg(feature = "default")]
 use transport::Presenting;
 #[cfg(feature = "default")]
 use transport::error::Result;
+#[cfg(feature = "default")]
+use xcore::settings::Read;
 use xcore::settings::{Applies, Kind, Presence, Setting};
 
 /// The setting a Location names the access key ID it signs as by, among
@@ -24,6 +28,17 @@ pub const ACCESS_KEY_ID: Setting = Setting {
               Location's secret holds: AKIAIOSFODNN7EXAMPLE.",
     applies: Applies::Both,
 };
+
+/// The access key ID a Location's `settings` sign as, empty where they
+/// name none: [`signing_as`] then refuses a secret handed to it.
+#[cfg(feature = "default")]
+#[must_use]
+pub fn configured(settings: &Read) -> String {
+    settings
+        .optional_text(ACCESS_KEY_ID.name)
+        .unwrap_or_default()
+        .to_string()
+}
 
 /// `presenting`, the secret a Location names, kept where `access_key` is
 /// the access key ID it signs as: Signature Version 4 names the access key

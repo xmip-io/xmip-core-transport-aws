@@ -107,7 +107,7 @@ pub fn text(bytes: &[u8]) -> Result<&str> {
             "a message body is at least one character",
         ));
     }
-    let Ok(text) = std::str::from_utf8(bytes) else {
+    let Ok(text) = str::from_utf8(bytes) else {
         return Err(TransportError::permanent(
             "a message body is UTF-8 text, and these bytes are not",
         ));
@@ -132,6 +132,7 @@ fn permitted(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn a_request_is_formed_as_the_query_api_wants_it_and_reads_back() {
@@ -189,7 +190,7 @@ mod tests {
             refusal(b"a\x00b").expect("a NUL"),
             "a message body is XML text, and U+0000 is not"
         );
-        assert!(refusal(b"\x1b[0m").is_some(), "an escape is not XML text");
+        assert_matches!(refusal(b"\x1b[0m"), Some(_), "an escape is not XML text");
         assert!(!text(b"\x07").expect_err("a bell").retryable);
     }
 }

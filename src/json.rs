@@ -80,11 +80,21 @@ pub fn document(request: &Request) -> Result<Value> {
         .map_err(|e| protocol_error(format!("a request that is not JSON: {e}")))
 }
 
+/// The text a document holds under `name`, on either side: empty where it
+/// holds none or holds no text there.
+#[must_use]
+pub fn field<'a>(document: &'a Value, name: &str) -> &'a str {
+    document
+        .get(name)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 /// The exception an error answer names in `__type`, or nothing.
 fn kind(response: &Response) -> String {
     serde_json::from_slice::<Value>(&response.body)
         .ok()
-        .and_then(|error| error["__type"].as_str().map(exception))
+        .and_then(|error| error.get("__type")?.as_str().map(exception))
         .unwrap_or_default()
 }
 
@@ -115,6 +125,7 @@ pub fn error(status: u16, kind: &str, message: &str) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     const KINESIS: Service = Service {
         name: "Kinesis",
@@ -143,7 +154,7 @@ mod tests {
         assert_eq!(KINESIS.action(&Request::new("POST", "/")), None);
         let other = Request::new("POST", "/").header("X-Amz-Target", "DynamoDB_20120810.Query");
         assert_eq!(KINESIS.action(&other), None);
-        assert!(document(&Request::new("POST", "/").body(b"{")).is_err());
+        assert_matches!(document(&Request::new("POST", "/").body(b"{")), Err(_));
     }
 
     #[test]
@@ -186,6 +197,6 @@ mod tests {
                 .expect("ok")["ShardId"],
             "s"
         );
-        assert!(KINESIS.judge(Response::new(200).body(b"{")).is_err());
+        assert_matches!(KINESIS.judge(Response::new(200).body(b"{")), Err(_));
     }
 }

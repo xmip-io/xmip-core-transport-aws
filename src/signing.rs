@@ -82,15 +82,15 @@ impl Signer {
     ///
     /// # Errors
     ///
-    /// What the identity's presenter refuses (`http::signed::Signer::sign`).
-    ///
-    /// # Panics
-    ///
-    /// Never: a body held in memory is counted by a `u64` on every target.
+    /// What the identity's presenter refuses (`http::signed::Signer::sign`),
+    /// or a body longer than a `u64` counts, which no target holds.
     pub fn sign(&self, request: Request) -> Result<Request> {
         let payload = hex::encode(&sha256(&request.body));
-        let length = u64::try_from(request.body.len())
-            .expect("a body held in memory should be counted by a u64");
+        let Ok(length) = u64::try_from(request.body.len()) else {
+            return Err(TransportError::permanent(
+                "a body is longer than a u64 counts",
+            ));
+        };
         self.sign_hashed(request, &payload, length)
     }
 
@@ -166,6 +166,7 @@ pub fn now() -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::Arc;
 
     use super::*;
@@ -206,8 +207,9 @@ mod tests {
         );
         assert_eq!(scope("eu-north-1", "s3"), "eu-north-1/s3");
         let unsigned = Request::new("GET", "/probe");
-        assert!(
-            not_admitted(None, "s3", "eu-north-1", &unsigned).is_none(),
+        assert_matches!(
+            not_admitted(None, "s3", "eu-north-1", &unsigned),
+            None,
             "a far end handed nothing to admit through takes every request"
         );
     }
