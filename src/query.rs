@@ -23,12 +23,14 @@ use net::http::{Request, Response};
 pub const CONTENT_TYPE: &str = "application/x-www-form-urlencoded; charset=utf-8";
 
 /// One request: `parameters` as `name=value&…` in the body of a `POST` to
-/// `path`, percent-encoded as AWS wants it — `%20`, never `+`.
+/// `path`, percent-encoded as AWS wants it — `%20`, never `+`. The encoded
+/// form moves into the body, never copied.
 #[must_use]
 pub fn request(path: &str, parameters: &[(&str, &str)]) -> Request {
-    Request::new("POST", path)
-        .header("Content-Type", CONTENT_TYPE)
-        .body(encode_pairs(parameters).as_bytes())
+    Request {
+        body: encode_pairs(parameters).into_bytes(),
+        ..Request::new("POST", path).header("Content-Type", CONTENT_TYPE)
+    }
 }
 
 /// The far end's side: the parameters a request's body carries, decoded as
@@ -53,23 +55,23 @@ pub fn parameter<'a>(parameters: &'a [(String, String)], name: &str) -> Option<&
 /// # Errors
 /// Where the status is not 2xx.
 pub fn judge(service: &str, response: Response) -> Result<Response> {
-    status::judge(
-        service,
-        response,
-        |answer| {
-            answer
-                .text()
-                .ok()
-                .and_then(|xml| codec::xml::text(xml, "Code").ok().flatten())
-                .unwrap_or_default()
-        },
-        |code| {
-            matches!(
-                code,
-                "Throttling" | "RequestThrottled" | "ServiceUnavailable" | "InternalFailure"
-            )
-        },
-    )
+    status::judge(service, response, code, |code| {
+        matches!(
+            code,
+            "Throttling" | "RequestThrottled" | "ServiceUnavailable" | "InternalFailure"
+        )
+    })
+}
+
+/// The code an XML error answer names in `<Code>` — the Query API's
+/// `ErrorResponse` and S3's `Error` alike — or nothing.
+#[must_use]
+pub fn code(answer: &Response) -> String {
+    answer
+        .text()
+        .ok()
+        .and_then(|xml| codec::xml::text(xml, "Code").ok().flatten())
+        .unwrap_or_default()
 }
 
 /// The far end's answer that is not a result: an `ErrorResponse` naming
@@ -83,9 +85,10 @@ pub fn error(status: u16, code: &str, message: &str) -> Response {
         escape(code),
         escape(message)
     );
-    Response::new(status)
-        .header("Content-Type", "text/xml")
-        .body(body.as_bytes())
+    Response {
+        body: body.into_bytes(),
+        ..Response::new(status).header("Content-Type", "text/xml")
+    }
 }
 
 /// Why `bytes` cannot travel as a message body, or `None` where they can:
@@ -93,28 +96,31 @@ pub fn error(status: u16, code: &str, message: &str) -> Response {
 /// by XML 1.0.
 #[must_use]
 pub fn refusal(bytes: &[u8]) -> Option<String> {
-    if bytes.is_empty() {
-        return Some("a message body is at least one character".to_string());
-    }
-    let Ok(text) = std::str::from_utf8(bytes) else {
-        return Some("a message body is UTF-8 text, and these bytes are not".to_string());
-    };
-    text.chars().find(|c| !permitted(*c)).map(|c| {
-        format!(
-            "a message body is XML text, and U+{:04X} is not",
-            u32::from(c)
-        )
-    })
+    text(bytes).err().map(|refused| refused.message)
 }
 
 /// The body as the text it is, or why it is not.
 ///
 /// # Errors
-/// As [`refusal`].
+/// Permanent, in the words [`refusal`] says, where `bytes` are no
+/// character, not UTF-8, or hold one XML 1.0 does not permit.
 pub fn text(bytes: &[u8]) -> Result<&str> {
-    match refusal(bytes) {
-        Some(why) => Err(TransportError::permanent(why)),
-        None => Ok(std::str::from_utf8(bytes).unwrap_or_default()),
+    if bytes.is_empty() {
+        return Err(TransportError::permanent(
+            "a message body is at least one character",
+        ));
+    }
+    let Ok(text) = str::from_utf8(bytes) else {
+        return Err(TransportError::permanent(
+            "a message body is UTF-8 text, and these bytes are not",
+        ));
+    };
+    match text.chars().find(|c| !permitted(*c)) {
+        Some(c) => Err(TransportError::permanent(format!(
+            "a message body is XML text, and U+{:04X} is not",
+            u32::from(c)
+        ))),
+        None => Ok(text),
     }
 }
 
@@ -129,6 +135,7 @@ fn permitted(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn a_request_is_formed_as_the_query_api_wants_it_and_reads_back() {
@@ -167,6 +174,8 @@ mod tests {
                 .retryable
         );
         let throttled = error(400, "Throttling", "Rate exceeded");
+        assert_eq!(code(&throttled), "Throttling");
+        assert_eq!(code(&Response::new(400)), "", "no body, no code");
         assert!(judge("SQS", throttled).expect_err("throttling").retryable);
         let denied = judge("SNS", error(403, "SignatureDoesNotMatch", "")).expect_err("denied");
         assert!(!denied.retryable);
@@ -184,7 +193,7 @@ mod tests {
             refusal(b"a\x00b").expect("a NUL"),
             "a message body is XML text, and U+0000 is not"
         );
-        assert!(refusal(b"\x1b[0m").is_some(), "an escape is not XML text");
+        assert_matches!(refusal(b"\x1b[0m"), Some(_), "an escape is not XML text");
         assert!(!text(b"\x07").expect_err("a bell").retryable);
     }
 }

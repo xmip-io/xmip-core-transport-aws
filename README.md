@@ -13,9 +13,9 @@ A technology of
 
 | module | what |
 | --- | --- |
-| `signing` | what Signature Version 4 asks of a request before it is signed: `x-amz-date`, and `x-amz-content-sha256` where a signer is built `hashing_payload_in_header`, as aws-s3 builds its own, never decided by the service's name; the scope it is signed under, its region and service; the payload hash of a Message read once to hash it and once to send it (`payload_hash`); and where the identity goes out, `signing::FRAMES` and `signing::OWN`, an `Authorization` header in the `AWS4-HMAC-SHA256` scheme |
+| `signing` | what Signature Version 4 asks of a request before it is signed: `x-amz-date`, and `x-amz-content-sha256` where a signer is built `hashing_payload_in_header`, as aws-s3 builds its own, never decided by the service's name; the scope it is signed under, its region and service; the payload hash of a Message read once to hash it and once to send it (`payload_hash`); where the identity goes out, `signing::FRAMES` and `signing::OWN`, an `Authorization` header in the `AWS4-HMAC-SHA256` scheme; and a far end's check, `signing::not_admitted`, which every technology's `Session` asks before it answers |
 | `access_key` | the `access_key_id` setting every AWS technology declares, and `signing_as`, which refuses a Location naming a secret and no access key ID as the node starts |
-| `query` | the Query API, for aws-sqs and aws-sns: a form body written and read by `codec::percent::encode_pairs` and `decode_form_pairs`, answered in flat XML |
+| `query` | the Query API, for aws-sqs and aws-sns: a form body written and read by `codec::percent::encode_pairs` and `decode_form_pairs`, answered in flat XML; and `query::code`, the `<Code>` an XML error answer names, which aws-s3 judges its answers by too |
 | `json` | the JSON 1.1 protocol, for aws-kinesis; a `Service` names each one |
 
 ## Signing

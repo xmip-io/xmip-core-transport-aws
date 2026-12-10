@@ -46,6 +46,9 @@ default = ["declaration", "dep:transport", "dep:http", "dep:net", "dep:codec", "
 # `access_key_id` (`access_key::ACCESS_KEY_ID`), which a technology's own
 # declaration takes.
 declaration = []
+# A request signed as the capability's stand-in signs it (`fixture`), for the
+# AWS technologies' tests; never a production build.
+test-support = ["default"]
 
 [lints]
 workspace = true

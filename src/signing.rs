@@ -21,7 +21,7 @@ use codec::hex;
 use http::signed;
 use net::http::Request;
 use transport::admit::Admit;
-use transport::error::Result;
+use transport::error::{Result, TransportError};
 use transport::{Channel, Form, Frame, Outgoing};
 use xcore::{Clock, SystemClock};
 
@@ -82,10 +82,15 @@ impl Signer {
     ///
     /// # Errors
     ///
-    /// What the identity's presenter refuses (`http::signed::Signer::sign`).
+    /// What the identity's presenter refuses (`http::signed::Signer::sign`),
+    /// or a body longer than a `u64` counts, which no target holds.
     pub fn sign(&self, request: Request) -> Result<Request> {
         let payload = hex::encode(&sha256(&request.body));
-        let length = u64::try_from(request.body.len()).unwrap_or(u64::MAX);
+        let Ok(length) = u64::try_from(request.body.len()) else {
+            return Err(TransportError::permanent(
+                "a body is longer than a u64 counts",
+            ));
+        };
         self.sign_hashed(request, &payload, length)
     }
 
@@ -123,6 +128,20 @@ pub fn admitted(
     signed::admitted(admit, &scope(region, service), request, Channel::clear())
 }
 
+/// Why a far end refuses `request`, signed for `service` in `region`, where
+/// it is handed `admit` and that refuses it ([`admitted`]); `None` where it
+/// admits it, or where the far end is handed nothing to admit through and
+/// takes every request, as an open bucket, queue, topic or stream does.
+#[must_use]
+pub fn not_admitted(
+    admit: Option<&dyn Admit>,
+    service: &str,
+    region: &str,
+    request: &Request,
+) -> Option<TransportError> {
+    admit.and_then(|admit| admitted(admit, service, region, request).err())
+}
+
 /// The payload hash Signature Version 4 signs, of `outgoing`, read from its
 /// start a piece at a time and never held: the first of the two reads of a
 /// Message a send that signs its payload makes, the second sending it
@@ -147,6 +166,7 @@ pub fn now() -> String {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::Arc;
 
     use super::*;
@@ -186,6 +206,12 @@ mod tests {
             None
         );
         assert_eq!(scope("eu-north-1", "s3"), "eu-north-1/s3");
+        let unsigned = Request::new("GET", "/probe");
+        assert_matches!(
+            not_admitted(None, "s3", "eu-north-1", &unsigned),
+            None,
+            "a far end handed nothing to admit through takes every request"
+        );
     }
 
     #[test]

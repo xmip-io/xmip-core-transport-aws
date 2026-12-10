@@ -34,13 +34,16 @@ pub struct Service {
 
 impl Service {
     /// One request: `document` as the body of a `POST` to `/`, the action
-    /// named in `X-Amz-Target`.
+    /// named in `X-Amz-Target`. The document's text moves into the body,
+    /// never copied.
     #[must_use]
     pub fn request(&self, action: &str, document: &Value) -> Request {
-        Request::new("POST", "/")
-            .header("Content-Type", CONTENT_TYPE)
-            .header("X-Amz-Target", &format!("{}.{action}", self.target))
-            .body(document.to_string().as_bytes())
+        Request {
+            body: document.to_string().into_bytes(),
+            ..Request::new("POST", "/")
+                .header("Content-Type", CONTENT_TYPE)
+                .header("X-Amz-Target", &format!("{}.{action}", self.target))
+        }
     }
 
     /// The far end's side: the action a request names, where it names one
@@ -80,11 +83,21 @@ pub fn document(request: &Request) -> Result<Value> {
         .map_err(|e| protocol_error(format!("a request that is not JSON: {e}")))
 }
 
+/// The text a document holds under `name`, on either side: empty where it
+/// holds none or holds no text there.
+#[must_use]
+pub fn field<'a>(document: &'a Value, name: &str) -> &'a str {
+    document
+        .get(name)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
 /// The exception an error answer names in `__type`, or nothing.
 fn kind(response: &Response) -> String {
     serde_json::from_slice::<Value>(&response.body)
         .ok()
-        .and_then(|error| error["__type"].as_str().map(exception))
+        .and_then(|error| error.get("__type")?.as_str().map(exception))
         .unwrap_or_default()
 }
 
@@ -97,24 +110,29 @@ fn exception(kind: &str) -> String {
 /// The far end's answer that is a result.
 #[must_use]
 pub fn answer(document: &Value) -> Response {
-    Response::new(200)
-        .header("Content-Type", CONTENT_TYPE)
-        .body(document.to_string().as_bytes())
+    answered(200, document)
 }
 
 /// The far end's answer that is not a result: the exception `kind`, with
 /// `status`.
 #[must_use]
 pub fn error(status: u16, kind: &str, message: &str) -> Response {
-    let body = json!({ "__type": kind, "message": message });
-    Response::new(status)
-        .header("Content-Type", CONTENT_TYPE)
-        .body(body.to_string().as_bytes())
+    answered(status, &json!({ "__type": kind, "message": message }))
+}
+
+/// `document` as the far end's answer with `status`, its text moved into
+/// the body.
+fn answered(status: u16, document: &Value) -> Response {
+    Response {
+        body: document.to_string().into_bytes(),
+        ..Response::new(status).header("Content-Type", CONTENT_TYPE)
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     const KINESIS: Service = Service {
         name: "Kinesis",
@@ -143,7 +161,7 @@ mod tests {
         assert_eq!(KINESIS.action(&Request::new("POST", "/")), None);
         let other = Request::new("POST", "/").header("X-Amz-Target", "DynamoDB_20120810.Query");
         assert_eq!(KINESIS.action(&other), None);
-        assert!(document(&Request::new("POST", "/").body(b"{")).is_err());
+        assert_matches!(document(&Request::new("POST", "/").body(b"{")), Err(_));
     }
 
     #[test]
@@ -186,6 +204,6 @@ mod tests {
                 .expect("ok")["ShardId"],
             "s"
         );
-        assert!(KINESIS.judge(Response::new(200).body(b"{")).is_err());
+        assert_matches!(KINESIS.judge(Response::new(200).body(b"{")), Err(_));
     }
 }
