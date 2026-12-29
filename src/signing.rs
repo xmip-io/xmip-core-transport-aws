@@ -185,7 +185,7 @@ mod tests {
         let kept = Arc::new(Kept::default());
         kept.set("partner-x.s3", SecretKind::Password, "drawn-secret");
         let request = Request::new("PUT", "/probe/in.edi")
-            .header("Host", "s3.local")
+            .header(codec::header::HOST, "s3.local")
             .body(b"UNA");
         let s3 = Signer::new("s3", "eu-north-1", signer(&kept)).hashing_payload_in_header();
         let signed = s3.sign(request.clone()).expect("signed");
@@ -196,7 +196,7 @@ mod tests {
             Some(hex::encode(&sha256(b"UNA")).as_str())
         );
         assert_eq!(
-            signed.header_value("authorization"),
+            signed.header_value(codec::header::AUTHORIZATION),
             Some("AWS4-HMAC-SHA256 drawn-secret"),
             "the stand-in's word, put where the presenter's goes"
         );

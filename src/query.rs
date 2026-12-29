@@ -29,7 +29,7 @@ pub const CONTENT_TYPE: &str = "application/x-www-form-urlencoded; charset=utf-8
 pub fn request(path: &str, parameters: &[(&str, &str)]) -> Request {
     Request {
         body: encode_pairs(parameters).into_bytes(),
-        ..Request::new("POST", path).header("Content-Type", CONTENT_TYPE)
+        ..Request::new("POST", path).header(codec::header::CONTENT_TYPE, CONTENT_TYPE)
     }
 }
 
@@ -87,7 +87,7 @@ pub fn error(status: u16, code: &str, message: &str) -> Response {
     );
     Response {
         body: body.into_bytes(),
-        ..Response::new(status).header("Content-Type", "text/xml")
+        ..Response::new(status).header(codec::header::CONTENT_TYPE, codec::mime::TEXT_XML)
     }
 }
 
@@ -144,7 +144,10 @@ mod tests {
             &[("Action", "SendMessage"), ("MessageBody", "UNA:+.? 'a&b")],
         );
         assert_eq!(request.method, "POST");
-        assert_eq!(request.header_value("content-type"), Some(CONTENT_TYPE));
+        assert_eq!(
+            request.header_value(codec::header::CONTENT_TYPE),
+            Some(CONTENT_TYPE)
+        );
         assert_eq!(
             request.body,
             b"Action=SendMessage&MessageBody=UNA%3A%2B.%3F%20%27a%26b"

@@ -143,6 +143,6 @@ impl Client {
     /// `request` with the endpoint's authority in `Host`, put on before it
     /// is signed so the signature covers it.
     fn hosted(&self, request: Request) -> Request {
-        request.header("Host", &self.endpoint.authority())
+        request.header(codec::header::HOST, &self.endpoint.authority())
     }
 }

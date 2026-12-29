@@ -15,6 +15,6 @@ use crate::signing::SCHEME;
 #[must_use]
 pub fn signed_by(request: Request, service: &str, secret: &str) -> Request {
     request
-        .header("Host", &format!("{service}.local"))
-        .header("Authorization", &format!("{SCHEME} {secret}"))
+        .header(codec::header::HOST, &format!("{service}.local"))
+        .header(codec::header::AUTHORIZATION, &format!("{SCHEME} {secret}"))
 }

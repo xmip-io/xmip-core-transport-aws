@@ -41,7 +41,7 @@ impl Service {
         Request {
             body: document.to_string().into_bytes(),
             ..Request::new("POST", "/")
-                .header("Content-Type", CONTENT_TYPE)
+                .header(codec::header::CONTENT_TYPE, CONTENT_TYPE)
                 .header("X-Amz-Target", &format!("{}.{action}", self.target))
         }
     }
@@ -125,7 +125,7 @@ pub fn error(status: u16, kind: &str, message: &str) -> Response {
 fn answered(status: u16, document: &Value) -> Response {
     Response {
         body: document.to_string().into_bytes(),
-        ..Response::new(status).header("Content-Type", CONTENT_TYPE)
+        ..Response::new(status).header(codec::header::CONTENT_TYPE, CONTENT_TYPE)
     }
 }
 
@@ -148,7 +148,10 @@ mod tests {
         );
         assert_eq!(sent.method, "POST");
         assert_eq!(sent.path, "/");
-        assert_eq!(sent.header_value("content-type"), Some(CONTENT_TYPE));
+        assert_eq!(
+            sent.header_value(codec::header::CONTENT_TYPE),
+            Some(CONTENT_TYPE)
+        );
         assert_eq!(
             sent.header_value("x-amz-target"),
             Some("Kinesis_20131202.PutRecord")
