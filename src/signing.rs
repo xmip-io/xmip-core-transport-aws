@@ -1,6 +1,6 @@
 //! What an AWS technology carries for Signature Version 4, which signs and
 //! checks nothing here: the mechanism is its module's,
-//! xmip-core-authenticate-aws-sigv4, reached through the presenting and
+//! xmip-core-identity-aws-sigv4, reached through the presenting and
 //! admitting traits (`http::signed`; ADR-0068, amendment 2026-12-04; the
 //! owner, 2026-12-04: *Each authentication should be in its module aka
 //! repo*).

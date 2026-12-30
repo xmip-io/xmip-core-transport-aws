@@ -33,7 +33,7 @@
 //! what one vendor speaks leaves HTTP for a crate of that vendor's: http
 //! keeps HTTP, and a technology riding on AWS depends on this crate, never
 //! on a sibling (ADR-0044). The signer left on 2026-12-04 for its
-//! mechanism's module, xmip-core-authenticate-aws-sigv4 (ADR-0068).
+//! mechanism's module, xmip-core-identity-aws-sigv4 (ADR-0068).
 //!
 //! Built with its `declaration` feature alone, the crate is the setting
 //! every AWS technology declares, `access_key::ACCESS_KEY_ID`: the transport
