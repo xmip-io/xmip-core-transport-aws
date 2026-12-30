@@ -73,19 +73,14 @@ impl Client {
         self
     }
 
-    /// Give up on an endpoint that stops answering after `timeout`; wait
-    /// as long as the connection does where it is `None`.
+    /// As a transport keeps its clients: connections among `connections`,
+    /// which it holds across every client it makes, and an endpoint that
+    /// stops answering given up on after `timeout`; waited for as long as
+    /// the connection does where it is `None`.
     #[must_use]
-    pub const fn timing_out_after(mut self, timeout: Option<Duration>) -> Self {
+    pub fn kept(mut self, connections: &Connections, timeout: Option<Duration>) -> Self {
+        self.connections = connections.clone();
         self.timeout = timeout;
-        self
-    }
-
-    /// Keep connections among `connections`, which the transport holds
-    /// across every client it makes.
-    #[must_use]
-    pub fn sharing(mut self, connections: Connections) -> Self {
-        self.connections = connections;
         self
     }
 

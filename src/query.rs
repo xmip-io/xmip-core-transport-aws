@@ -67,11 +67,16 @@ pub fn judge(service: &str, response: Response) -> Result<Response> {
 /// `ErrorResponse` and S3's `Error` alike — or nothing.
 #[must_use]
 pub fn code(answer: &Response) -> String {
-    answer
-        .text()
-        .ok()
-        .and_then(|xml| codec::xml::text(xml, "Code").ok().flatten())
-        .unwrap_or_default()
+    status::element(answer, "Code")
+}
+
+/// The far end's answer that is a result: `xml` behind its declaration.
+#[must_use]
+pub fn answer(xml: impl std::fmt::Display) -> Response {
+    Response {
+        body: format!("<?xml version=\"1.0\"?>{xml}").into_bytes(),
+        ..Response::new(200).header(codec::header::CONTENT_TYPE, codec::mime::TEXT_XML)
+    }
 }
 
 /// The far end's answer that is not a result: an `ErrorResponse` naming
